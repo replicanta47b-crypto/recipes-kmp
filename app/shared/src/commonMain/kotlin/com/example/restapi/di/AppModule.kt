@@ -13,6 +13,10 @@ import com.example.restapi.domain.auth.AuthRepository
 import com.example.restapi.domain.auth.GetCurrentUserUseCase
 import com.example.restapi.domain.auth.IsAuthorizedUseCase
 import com.example.restapi.domain.auth.LoginUseCase
+import com.example.restapi.domain.auth.RegisterUseCase
+import com.example.restapi.domain.auth.ValidateEmailUseCase
+import com.example.restapi.domain.auth.ValidateNameUseCase
+import com.example.restapi.ui.auth.RegisterViewModel
 import com.example.restapi.domain.auth.LogoutUseCase
 import com.example.restapi.domain.auth.TokenStorage
 import com.example.restapi.domain.auth.ValidatePasswordUseCase
@@ -48,6 +52,9 @@ internal val appModule = module {
     factoryOf(::ValidateUsernameUseCase)
     factoryOf(::ValidatePasswordUseCase)
     factoryOf(::LoginUseCase)
+    factoryOf(::RegisterUseCase)
+    factoryOf(::ValidateEmailUseCase)
+    factoryOf(::ValidateNameUseCase)
     factoryOf(::LogoutUseCase)
     factoryOf(::GetCurrentUserUseCase)
     factoryOf(::IsAuthorizedUseCase)
@@ -59,5 +66,6 @@ internal val appModule = module {
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::AuthViewModel)
     viewModelOf(::HomeViewModel)
+    viewModelOf(::RegisterViewModel)
     viewModelOf(::RecipeDetailViewModel)
 }

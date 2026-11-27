@@ -16,6 +16,9 @@ internal sealed interface Route : NavKey {
     data object Auth : Route
 
     @Serializable
+    data object Register : Route
+
+    @Serializable
     data object Home : Route
 
     @Serializable
@@ -28,6 +31,7 @@ internal val navSavedStateConfiguration = SavedStateConfiguration {
         polymorphic(NavKey::class) {
             subclass(Route.Onboarding::class, Route.Onboarding.serializer())
             subclass(Route.Auth::class, Route.Auth.serializer())
+            subclass(Route.Register::class, Route.Register.serializer())
             subclass(Route.Home::class, Route.Home.serializer())
             subclass(Route.RecipeDetail::class, Route.RecipeDetail.serializer())
         }

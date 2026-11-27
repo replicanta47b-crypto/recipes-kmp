@@ -23,6 +23,7 @@ import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
@@ -40,7 +41,7 @@ private object KermitKtorLogger : Logger {
 }
 
 private fun String.isAuthEndpoint() =
-    endsWith(ApiConfig.LOGIN_PATH) || endsWith(ApiConfig.REFRESH_PATH)
+    endsWith(ApiConfig.LOGIN_PATH) || endsWith(ApiConfig.REGISTER_PATH) || endsWith(ApiConfig.REFRESH_PATH)
 
 /**
  * The only HTTP client of the app.
@@ -73,7 +74,7 @@ internal fun createHttpClient(tokenStorage: TokenStorage): HttpClient = HttpClie
 
             refreshTokens {
                 val current = tokenStorage.getTokens() ?: return@refreshTokens null
-                val response: HttpResponse = client.post(ApiConfig.REFRESH_PATH) {
+                val response: HttpResponse = client.post(authServerUrl + ApiConfig.REFRESH_PATH) {
                     // Without this mark a 401 on the refresh request would start another refresh: endless loop.
                     markAsRefreshTokenRequest()
                     contentType(ContentType.Application.Json)
@@ -96,7 +97,11 @@ internal fun createHttpClient(tokenStorage: TokenStorage): HttpClient = HttpClie
                 }
             }
 
-            sendWithoutRequest { request -> !request.url.build().encodedPath.isAuthEndpoint() }
+            // The token goes only to our own server, never to dummyjson or any other host.
+            val authHost = Url(authServerUrl).host
+            sendWithoutRequest { request ->
+                request.url.host == authHost && !request.url.build().encodedPath.isAuthEndpoint()
+            }
         }
     }
 

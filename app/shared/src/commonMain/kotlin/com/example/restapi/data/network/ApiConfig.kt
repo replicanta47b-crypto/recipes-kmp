@@ -1,8 +1,10 @@
 package com.example.restapi.data.network
 
 internal object ApiConfig {
+    /** The recipes: dummyjson. The accounts live on our own server, see [authServerUrl]. */
     const val BASE_URL = "https://dummyjson.com"
 
+    const val REGISTER_PATH = "/auth/register"
     const val LOGIN_PATH = "/auth/login"
     const val REFRESH_PATH = "/auth/refresh"
     const val ME_PATH = "/auth/me"

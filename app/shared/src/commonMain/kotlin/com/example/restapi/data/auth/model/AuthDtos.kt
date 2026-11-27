@@ -11,6 +11,16 @@ internal data class LoginRequestDto(
 
 /** dummyjson returns the profile together with the tokens; unknown fields are ignored. */
 @Serializable
+internal data class RegisterRequestDto(
+    val username: String,
+    val password: String,
+    val email: String,
+    val firstName: String,
+    val lastName: String,
+    val expiresInMins: Int,
+)
+
+@Serializable
 internal data class LoginResponseDto(
     val id: Int,
     val username: String,

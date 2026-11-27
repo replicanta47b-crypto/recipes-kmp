@@ -1,16 +1,21 @@
 package com.example.restapi
 
+import com.example.restapi.auth.AuthService
+import com.example.restapi.auth.authRoutes
 import com.example.restapi.messaging.Queues
 import com.example.restapi.messaging.RabbitMessaging
 import com.example.restapi.messaging.RecipeRatedMessage
 import com.example.restapi.rating.RatingMessageHandler
 import com.example.restapi.rating.RatingService
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.request.receive
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -30,13 +35,25 @@ private data class RateRequest(val userId: Int, val rating: Int)
 
 /**
  * @param messaging the RabbitMQ connection; `null` runs the server without a broker (tests).
+ * @param authService accounts and tokens; tests pass [AuthService.inMemory].
  */
-fun Application.module(messaging: RabbitMessaging? = RabbitMessaging()) {
+fun Application.module(
+    messaging: RabbitMessaging? = RabbitMessaging(),
+    authService: AuthService = AuthService.create(),
+) {
     val log = LoggerFactory.getLogger("Application")
     val ratings = RatingService()
     val json = Json { ignoreUnknownKeys = true }
 
     install(ContentNegotiation) { json() }
+
+    // The web version of the app runs on another port, so the browser asks the server for permission (CORS).
+    install(CORS) {
+        anyHost()
+        allowMethod(HttpMethod.Options)
+        allowHeader(HttpHeaders.Authorization)
+        allowHeader(HttpHeaders.ContentType)
+    }
 
     if (messaging != null) {
         // The broker may start later than the server: keep trying in the background, the HTTP API works meanwhile.
@@ -61,6 +78,8 @@ fun Application.module(messaging: RabbitMessaging? = RabbitMessaging()) {
     }
 
     routing {
+        authRoutes(authService)
+
         get("/") {
             call.respondText(sayHello("Ktor"))
         }

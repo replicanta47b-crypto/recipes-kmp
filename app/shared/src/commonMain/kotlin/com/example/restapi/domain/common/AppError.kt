@@ -5,6 +5,9 @@ internal sealed interface AppError {
     /** Wrong username or password. */
     data object InvalidCredentials : AppError
 
+    /** Registration: somebody has taken this username already. */
+    data object UsernameTaken : AppError
+
     /** The session is gone: the access token is rejected and it could not be refreshed. */
     data object Unauthorized : AppError
 

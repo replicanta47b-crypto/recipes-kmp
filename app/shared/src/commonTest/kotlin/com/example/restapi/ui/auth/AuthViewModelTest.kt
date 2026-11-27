@@ -35,6 +35,7 @@ class AuthViewModelTest {
             return result
         }
 
+        override suspend fun register(username: String, password: String, email: String, firstName: String, lastName: String): AppResult<User> = result
         override suspend fun getCurrentUser(): AppResult<User> = result
         override suspend fun isAuthorized(): Boolean = false
         override suspend fun logout() = Unit

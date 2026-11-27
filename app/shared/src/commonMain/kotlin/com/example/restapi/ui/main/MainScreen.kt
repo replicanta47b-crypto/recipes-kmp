@@ -17,6 +17,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.example.restapi.navigation.Route
 import com.example.restapi.navigation.navSavedStateConfiguration
 import com.example.restapi.ui.auth.AuthRoute
+import com.example.restapi.ui.auth.RegisterRoute
 import com.example.restapi.ui.home.HomeRoute
 import com.example.restapi.ui.onboarding.OnboardingRoute
 import com.example.restapi.ui.recipes.RecipeDetailRoute
@@ -62,7 +63,16 @@ private fun AppNavigation(startDestination: Route, viewModel: MainViewModel) {
                 )
             }
             entry<Route.Auth> {
-                AuthRoute(onSignedIn = { replaceWith(Route.Home) })
+                AuthRoute(
+                    onSignedIn = { replaceWith(Route.Home) },
+                    onCreateAccount = { backStack.add(Route.Register) },
+                )
+            }
+            entry<Route.Register> {
+                RegisterRoute(
+                    onRegistered = { replaceWith(Route.Home) },
+                    onBack = { backStack.removeLastOrNull() },
+                )
             }
             entry<Route.Home> {
                 HomeRoute(

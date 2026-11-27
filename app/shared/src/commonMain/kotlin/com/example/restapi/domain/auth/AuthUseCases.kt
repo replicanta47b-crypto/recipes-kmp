@@ -7,6 +7,11 @@ internal class LoginUseCase(private val repository: AuthRepository) {
         repository.login(username.trim(), password)
 }
 
+internal class RegisterUseCase(private val repository: AuthRepository) {
+    suspend operator fun invoke(username: String, password: String, email: String, firstName: String, lastName: String): AppResult<User> =
+        repository.register(username.trim(), password, email.trim(), firstName.trim(), lastName.trim())
+}
+
 internal class GetCurrentUserUseCase(private val repository: AuthRepository) {
     suspend operator fun invoke(): AppResult<User> = repository.getCurrentUser()
 }

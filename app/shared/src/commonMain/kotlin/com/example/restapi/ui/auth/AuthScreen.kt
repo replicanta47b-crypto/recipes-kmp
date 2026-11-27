@@ -63,6 +63,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import restapi.app.shared.generated.resources.Res
+import restapi.app.shared.generated.resources.auth_create_account
 import restapi.app.shared.generated.resources.auth_hide_password
 import restapi.app.shared.generated.resources.auth_password_error_empty
 import restapi.app.shared.generated.resources.auth_password_error_too_long
@@ -82,6 +83,7 @@ import restapi.app.shared.generated.resources.ic_restaurant
 @Composable
 internal fun AuthRoute(
     onSignedIn: () -> Unit,
+    onCreateAccount: () -> Unit,
     viewModel: AuthViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -100,7 +102,7 @@ internal fun AuthRoute(
     }
 
     Box(Modifier.fillMaxSize()) {
-        AuthScreen(state = state, onAction = viewModel::onAction, layout = rememberAdaptiveLayout())
+        AuthScreen(state = state, onAction = viewModel::onAction, onCreateAccount = onCreateAccount, layout = rememberAdaptiveLayout())
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter).safeContentPadding().imePadding(),
@@ -112,6 +114,7 @@ internal fun AuthRoute(
 internal fun AuthScreen(
     state: AuthState,
     onAction: (AuthAction) -> Unit,
+    onCreateAccount: () -> Unit,
     modifier: Modifier = Modifier,
     layout: AdaptiveLayout = AdaptiveLayout(),
 ) {
@@ -154,7 +157,7 @@ internal fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                AuthForm(state, onAction, signIn, Modifier.widthIn(max = FORM_MAX_WIDTH))
+                AuthForm(state, onAction, signIn, onCreateAccount, Modifier.widthIn(max = FORM_MAX_WIDTH))
             }
         }
     } else {
@@ -173,7 +176,7 @@ internal fun AuthScreen(
         ) {
             AuthHeader(compact = layout.isCompactHeight)
             Spacer(Modifier.height(32.dp))
-            AuthForm(state, onAction, signIn, Modifier.widthIn(max = FORM_MAX_WIDTH))
+            AuthForm(state, onAction, signIn, onCreateAccount, Modifier.widthIn(max = FORM_MAX_WIDTH))
         }
     }
 }
@@ -217,6 +220,7 @@ private fun AuthForm(
     state: AuthState,
     onAction: (AuthAction) -> Unit,
     signIn: () -> Unit,
+    onCreateAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -302,17 +306,25 @@ private fun AuthForm(
                 )
             }
         }
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            onClick = onCreateAccount,
+            enabled = !state.isLoading,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text(stringResource(Res.string.auth_create_account))
+        }
     }
 }
 
-private fun UsernameError.message(): StringResource = when (this) {
+internal fun UsernameError.message(): StringResource = when (this) {
     UsernameError.Empty -> Res.string.auth_username_error_empty
     UsernameError.TooShort -> Res.string.auth_username_error_too_short
     UsernameError.TooLong -> Res.string.auth_username_error_too_long
     UsernameError.InvalidCharacters -> Res.string.auth_username_error_invalid_characters
 }
 
-private fun PasswordError.message(): StringResource = when (this) {
+internal fun PasswordError.message(): StringResource = when (this) {
     PasswordError.Empty -> Res.string.auth_password_error_empty
     PasswordError.TooShort -> Res.string.auth_password_error_too_short
     PasswordError.TooLong -> Res.string.auth_password_error_too_long
