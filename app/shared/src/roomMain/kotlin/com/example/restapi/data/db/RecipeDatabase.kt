@@ -10,12 +10,13 @@ import kotlinx.coroutines.Dispatchers
 
 @Database(
     entities = [RecipeEntity::class, RecipeDetailsEntity::class, IngredientEntity::class],
-    version = 3,
+    version = 4,
     // One change - one version: a new column with a default value is something Room can migrate by itself.
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = Migration2To3::class),
     ],
+    // 3 -> 4 is not here: it is the manual MIGRATION_3_4, registered in getRoomDatabase().
 )
 @ConstructedBy(RecipeDatabaseConstructor::class)
 abstract class RecipeDatabase : RoomDatabase() {
@@ -34,5 +35,6 @@ expect object RecipeDatabaseConstructor : RoomDatabaseConstructor<RecipeDatabase
 fun getRoomDatabase(builder: RoomDatabase.Builder<RecipeDatabase>): RecipeDatabase =
     builder
         .setDriver(BundledSQLiteDriver())
+        .addMigrations(MIGRATION_3_4)
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()

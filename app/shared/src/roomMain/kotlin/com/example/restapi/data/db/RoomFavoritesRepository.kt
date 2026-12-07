@@ -29,7 +29,7 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
                     prepTimeMinutes = details?.prepTimeMinutes ?: 0,
                     cookTimeMinutes = details?.cookTimeMinutes ?: 0,
                     caloriesPerServing = details?.caloriesPerServing ?: 0,
-                    ingredients = ingredientsById[recipe.id].orEmpty().map { it.text },
+                    ingredients = ingredientsById[recipe.id].orEmpty().map { it.fullText() },
                 )
             }
         }
@@ -48,7 +48,7 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
                     caloriesPerServing = recipe.caloriesPerServing,
                 ),
                 ingredients = recipe.ingredients.mapIndexed { index, text ->
-                    IngredientEntity(recipeId = recipe.id, position = index, text = text)
+                    splitIngredient(text).let { (name, note) -> IngredientEntity(recipeId = recipe.id, position = index, name = name, note = note) }
                 },
             )
         }
@@ -56,3 +56,11 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
 
     override suspend fun remove(id: Int) = dao.deleteById(id)
 }
+
+/** "Fresh mozzarella cheese, sliced" -> ("Fresh mozzarella cheese", "sliced"). The same rule as MIGRATION_3_4. */
+internal fun splitIngredient(text: String): Pair<String, String> {
+    val comma = text.indexOf(',')
+    return if (comma < 0) text to "" else text.substring(0, comma).trim() to text.substring(comma + 1).trim()
+}
+
+internal fun IngredientEntity.fullText(): String = if (note.isEmpty()) name else "$name, $note"

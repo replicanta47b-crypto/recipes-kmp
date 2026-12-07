@@ -14,7 +14,7 @@ import androidx.room3.Relation
  * Version 1 is deliberately a little careless (the next lab fixes it with migrations):
  *  - (fixed in version 2) the recipe had no `difficulty` column, although the JSON has it;
  *  - (fixed in version 3) the recipe name was called `title`;
- *  - an ingredient is one `text` column such as "Fresh mozzarella cheese, sliced".
+ *  - (fixed in version 4) an ingredient was one `text` column such as "Fresh mozzarella cheese, sliced".
  */
 @Entity(tableName = "recipe")
 data class RecipeEntity(
@@ -52,7 +52,10 @@ data class IngredientEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val recipeId: Int,
     val position: Int,
-    val text: String,
+    /** Versions 1-3 had one `text` column: "Fresh mozzarella cheese, sliced". Version 4 splits it in two. */
+    val name: String,
+    /** What follows the first comma ("sliced"); empty when there is nothing to add. */
+    val note: String,
 )
 
 /** The 1:1 relation. `details` is nullable: a recipe row can exist without its numbers. */
