@@ -35,7 +35,7 @@ internal class AuthViewModel(
             is AuthAction.UsernameChanged -> _state.update {
                 it.copy(
                     username = action.value,
-                    usernameError = if (it.submitAttempted) validateUsername(action.value) else null,
+                    usernameError = if (it.submitAttempted) validateUsername(action.value.trim()) else null,
                 )
             }
             is AuthAction.PasswordChanged -> _state.update {
@@ -53,7 +53,8 @@ internal class AuthViewModel(
 
     private fun signIn() {
         val current = _state.value
-        val usernameError = validateUsername(current.username)
+        // A space typed by accident before or after the name is not an error: the name is trimmed before it is sent.
+        val usernameError = validateUsername(current.username.trim())
         val passwordError = validatePassword(current.password)
         _state.update {
             it.copy(
