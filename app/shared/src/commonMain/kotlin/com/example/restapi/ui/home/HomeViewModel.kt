@@ -12,6 +12,8 @@ import com.example.restapi.domain.auth.GetCurrentUserUseCase
 import com.example.restapi.domain.auth.LogoutUseCase
 import com.example.restapi.domain.common.AppError
 import com.example.restapi.domain.common.AppResult
+import com.example.restapi.domain.favorites.ObserveSavedIdsUseCase
+import com.example.restapi.domain.favorites.ToggleSavedRecipeUseCase
 import com.example.restapi.domain.onboarding.ResetOnboardingUseCase
 import com.example.restapi.domain.recipes.GetRecipeFacetsUseCase
 import com.example.restapi.domain.recipes.GetRecipesPageUseCase
@@ -41,6 +43,8 @@ internal data class HomeState(
     val filter: RecipeFilter = RecipeFilter(),
     /** Values of the drop-downs; empty until the catalogue facets are loaded. */
     val facets: RecipeFacets = RecipeFacets(),
+    /** Ids of the recipes that are in the database: they get a filled heart. */
+    val savedIds: Set<Int> = emptySet(),
 ) {
     /** Options of the drop-downs, in a natural order instead of the order of the server. */
     val mealTypes: List<String>
@@ -67,6 +71,7 @@ internal sealed interface HomeAction {
     data object ClearFilters : HomeAction
     /** The list itself is reloaded by the screen (`refresh()`); this only retries the options of the drop-downs. */
     data object Refresh : HomeAction
+    data class ToggleSaved(val recipe: Recipe) : HomeAction
     data object ShowIntroAgain : HomeAction
     data object SignOut : HomeAction
 }
@@ -81,6 +86,8 @@ internal class HomeViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
     private val getRecipesPage: GetRecipesPageUseCase,
     private val getFacets: GetRecipeFacetsUseCase,
+    private val observeSavedIds: ObserveSavedIdsUseCase,
+    private val toggleSaved: ToggleSavedRecipeUseCase,
     private val logout: LogoutUseCase,
 ) : ViewModel() {
 
@@ -121,6 +128,7 @@ internal class HomeViewModel(
     init {
         loadUser()
         loadFacets()
+        observeSaved()
     }
 
     /**
@@ -136,6 +144,13 @@ internal class HomeViewModel(
                     if (result.error == AppError.Unauthorized) signOut()
                 }
             }
+        }
+    }
+
+    /** The hearts always show what is in the database, also right after the app is started. */
+    private fun observeSaved() {
+        viewModelScope.launch {
+            observeSavedIds().collect { ids -> _state.update { it.copy(savedIds = ids) } }
         }
     }
 
@@ -156,6 +171,7 @@ internal class HomeViewModel(
             is HomeAction.ToggleDifficulty -> updateFilter { it.copy(difficulties = it.difficulties.toggled(action.value)) }
             is HomeAction.SortChanged -> updateFilter { it.copy(sort = action.value) }
             HomeAction.ClearFilters -> updateFilter { it.copy(query = "", mealTypes = emptySet(), cuisines = emptySet(), difficulties = emptySet()) }
+            is HomeAction.ToggleSaved -> viewModelScope.launch { toggleSaved(action.recipe) }
             HomeAction.Refresh -> if (_state.value.facets.cuisines.isEmpty()) loadFacets()
             HomeAction.ShowIntroAgain -> {
                 log.i { "Intro requested again" }

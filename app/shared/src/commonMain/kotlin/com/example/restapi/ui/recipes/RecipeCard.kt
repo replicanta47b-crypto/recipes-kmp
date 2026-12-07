@@ -37,7 +37,7 @@ import restapi.app.shared.generated.resources.recipe_servings
 
 /** A photo over the whole card and a panel of glass at the bottom: the photo shines through the panel. */
 @Composable
-internal fun RecipeCard(recipe: Recipe, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false) {
+internal fun RecipeCard(recipe: Recipe, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, isSaved: Boolean = false, onToggleSaved: (() -> Unit)? = null) {
     val photoState = rememberHazeState()
     val shape = RoundedCornerShape(28.dp)
 
@@ -76,13 +76,17 @@ internal fun RecipeCard(recipe: Recipe, onClick: () -> Unit, modifier: Modifier 
             tintAlpha = 0.50f,
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = recipe.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = recipe.name,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (onToggleSaved != null) SaveButton(isSaved = isSaved, onClick = onToggleSaved)
+                }
                 Text(
                     text = recipe.ingredients.take(4).joinToString(", "),
                     style = MaterialTheme.typography.bodySmall,
@@ -126,4 +130,18 @@ internal fun Pill(text: String, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
+}
+
+/** Outlined heart: not saved, filled heart: it is in the database. A second tap deletes it from there. */
+@Composable
+internal fun SaveButton(isSaved: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        text = if (isSaved) "♥" else "♡",
+        modifier = modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.headlineSmall,
+        color = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

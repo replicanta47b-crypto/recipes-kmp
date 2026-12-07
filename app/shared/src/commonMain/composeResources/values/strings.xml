@@ -104,4 +104,9 @@
     <string name="home_pick_recipe">Pick a recipe on the left</string>
     <string name="home_refresh">Reload from the start</string>
     <string name="home_shown">Shown: %1$d</string>
+    <string name="tab_recipes">Recipes</string>
+    <string name="tab_saved">Saved</string>
+    <string name="saved_heading">Saved recipes</string>
+    <string name="saved_count">%1$d in the database</string>
+    <string name="saved_empty">Nothing saved yet. Tap the heart on a recipe to keep it on this device</string>
 </resources>

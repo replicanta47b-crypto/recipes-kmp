@@ -104,4 +104,9 @@
     <string name="home_pick_recipe">Оберіть рецепт зліва</string>
     <string name="home_refresh">Оновити з початку</string>
     <string name="home_shown">Показано: %1$d</string>
+    <string name="tab_recipes">Рецепти</string>
+    <string name="tab_saved">Збережені</string>
+    <string name="saved_heading">Збережені рецепти</string>
+    <string name="saved_count">%1$d у базі даних</string>
+    <string name="saved_empty">Поки нічого не збережено. Натисніть серце на рецепті, щоб залишити його на пристрої</string>
 </resources>

@@ -7,6 +7,8 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room3)
 }
 
 kotlin {
@@ -48,7 +50,25 @@ kotlin {
             instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
     }
+
+    // Room has no ready web driver (it needs a web worker), so the database lives in an extra source set that is
+    // shared by Android, iOS and desktop only. The web targets keep favourites in memory (see PlatformModule.web.kt).
+    applyDefaultHierarchyTemplate {
+        common {
+            group("room") {
+                withAndroidTarget()
+                withJvm()
+                withIos()
+            }
+        }
+    }
+
     sourceSets {
+        getByName("roomMain").dependencies {
+            implementation(libs.androidx.room3.runtime)
+            implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.kotlinx.coroutines.core)
+        }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
@@ -110,6 +130,16 @@ kotlin {
     }
 }
 
+// The Room compiler (KSP) runs once per platform that has the database.
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
+    add("kspAndroid", libs.androidx.room3.compiler)
+    add("kspJvm", libs.androidx.room3.compiler)
+    add("kspIosArm64", libs.androidx.room3.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room3.compiler)
+}
+
+// The schema of every database version is exported here and committed to Git (needed for migrations).
+room3 {
+    schemaDirectory("$projectDir/schemas")
 }

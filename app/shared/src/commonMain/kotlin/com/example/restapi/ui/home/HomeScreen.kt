@@ -27,6 +27,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -34,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,7 +58,8 @@ import com.example.restapi.domain.common.AppError
 import com.example.restapi.domain.recipes.Recipe
 import com.example.restapi.domain.recipes.RecipeSort
 import com.example.restapi.ui.common.rememberAdaptiveLayout
-import com.example.restapi.ui.recipes.RecipeDetailRoute
+import com.example.restapi.ui.common.RecipeListDetail
+import com.example.restapi.ui.saved.SavedRoute
 import com.example.restapi.ui.common.GlassSurface
 import com.example.restapi.ui.common.ObserveEvents
 import com.example.restapi.ui.common.glassBackdrop
@@ -77,7 +81,8 @@ import restapi.app.shared.generated.resources.home_clear_filters
 import restapi.app.shared.generated.resources.home_empty
 import restapi.app.shared.generated.resources.home_greeting
 import restapi.app.shared.generated.resources.home_heading
-import restapi.app.shared.generated.resources.home_pick_recipe
+import restapi.app.shared.generated.resources.tab_recipes
+import restapi.app.shared.generated.resources.tab_saved
 import restapi.app.shared.generated.resources.home_refresh
 import restapi.app.shared.generated.resources.home_shown
 import restapi.app.shared.generated.resources.home_retry
@@ -86,6 +91,7 @@ import restapi.app.shared.generated.resources.home_show_intro
 import restapi.app.shared.generated.resources.home_sign_out
 import restapi.app.shared.generated.resources.sort_label
 
+/** The home of the app: two pages under a bottom navigation bar. */
 @Composable
 internal fun HomeRoute(
     onNavigateToOnboarding: () -> Unit,
@@ -96,6 +102,8 @@ internal fun HomeRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recipes = viewModel.recipes.collectAsLazyPagingItems()
     val layout = rememberAdaptiveLayout()
+    // 0 = recipes from the network, 1 = saved recipes from the database (an Int, because it must survive rotation)
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     // The recipe shown in the right pane of the split layout; survives rotation and window resizing.
     var selectedId by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -106,45 +114,43 @@ internal fun HomeRoute(
         }
     }
 
-    val onAction: (HomeAction) -> Unit = viewModel::onAction
-
-    if (layout.isSplit) {
-        // List-detail: the list stays on the left, the chosen recipe opens on the right, no navigation needed.
-        Row(Modifier.fillMaxSize()) {
-            HomeScreen(
-                state = state,
-                recipes = recipes,
-                onAction = onAction,
-                onOpenRecipe = { selectedId = it },
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Box(Modifier.weight(1f)) {
+            RecipeListDetail(
+                layout = layout,
                 selectedId = selectedId,
-                modifier = Modifier.weight(0.42f).fillMaxHeight(),
-            )
-            Box(Modifier.weight(0.58f).fillMaxHeight()) {
-                val id = selectedId
-                if (id == null) {
-                    DetailPlaceholder()
-                } else {
-                    RecipeDetailRoute(id = id, onBack = null)
+                onSelect = { selectedId = it },
+                onOpenSeparately = onOpenRecipe,
+            ) { modifier, onOpen, selected ->
+                when (tab) {
+                    // Page 1: the recipes from the network.
+                    0 -> HomeScreen(
+                        state = state,
+                        recipes = recipes,
+                        onAction = viewModel::onAction,
+                        onOpenRecipe = onOpen,
+                        modifier = modifier,
+                        selectedId = selected,
+                    )
+                    // Page 2: what the SQL queries return from the database.
+                    else -> SavedRoute(onOpenRecipe = onOpen, selectedId = selected, modifier = modifier)
                 }
             }
         }
-    } else {
-        HomeScreen(state = state, recipes = recipes, onAction = onAction, onOpenRecipe = onOpenRecipe)
-    }
-}
-
-@Composable
-private fun DetailPlaceholder() {
-    Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeContentPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(Res.string.home_pick_recipe),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        NavigationBar {
+            NavigationBarItem(
+                selected = tab == 0,
+                onClick = { tab = 0 },
+                icon = { Text("⌂", style = MaterialTheme.typography.titleLarge) },
+                label = { Text(stringResource(Res.string.tab_recipes)) },
+            )
+            NavigationBarItem(
+                selected = tab == 1,
+                onClick = { tab = 1 },
+                icon = { Text("♥", style = MaterialTheme.typography.titleLarge) },
+                label = { Text(stringResource(Res.string.tab_saved)) },
+            )
+        }
     }
 }
 
@@ -189,6 +195,8 @@ internal fun HomeScreen(
                             recipe = recipe,
                             onClick = { onOpenRecipe(recipe.id) },
                             selected = recipe.id == selectedId,
+                            isSaved = recipe.id in state.savedIds,
+                            onToggleSaved = { onAction(HomeAction.ToggleSaved(recipe)) },
                         )
                     }
                 }

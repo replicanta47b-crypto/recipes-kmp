@@ -5,6 +5,11 @@ import com.example.restapi.data.network.createHttpClient
 import com.example.restapi.data.onboarding.SettingsOnboardingRepository
 import com.example.restapi.data.recipes.RecipeRepositoryImpl
 import com.example.restapi.domain.recipes.GetRecipeUseCase
+import com.example.restapi.domain.favorites.ObserveSavedIdsUseCase
+import com.example.restapi.domain.favorites.ObserveSavedRecipesUseCase
+import com.example.restapi.domain.favorites.RemoveSavedRecipeUseCase
+import com.example.restapi.domain.favorites.ToggleSavedRecipeUseCase
+import com.example.restapi.ui.saved.SavedViewModel
 import com.example.restapi.domain.recipes.GetRecipeFacetsUseCase
 import com.example.restapi.domain.recipes.GetRecipesPageUseCase
 import com.example.restapi.domain.recipes.RecipeRepository
@@ -45,6 +50,7 @@ internal val appModule = module {
     single { createHttpClient(get()) }
     singleOf(::AuthRepositoryImpl) { bind<AuthRepository>() }
     singleOf(::RecipeRepositoryImpl) { bind<RecipeRepository>() }
+    // FavoritesRepository comes from the platform module: Room on Android, iOS and desktop, memory on the web.
 
     // domain
     factoryOf(::IsOnboardingCompletedUseCase)
@@ -62,6 +68,10 @@ internal val appModule = module {
     factoryOf(::GetRecipesPageUseCase)
     factoryOf(::GetRecipeFacetsUseCase)
     factoryOf(::GetRecipeUseCase)
+    factoryOf(::ObserveSavedIdsUseCase)
+    factoryOf(::ObserveSavedRecipesUseCase)
+    factoryOf(::ToggleSavedRecipeUseCase)
+    factoryOf(::RemoveSavedRecipeUseCase)
 
     // presentation
     viewModelOf(::MainViewModel)
@@ -70,4 +80,5 @@ internal val appModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::RegisterViewModel)
     viewModelOf(::RecipeDetailViewModel)
+    viewModelOf(::SavedViewModel)
 }
