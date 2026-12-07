@@ -1,0 +1,224 @@
+From 1709628ba3fe629027cba23e754cd7e65f996399 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 05:42:32 +0200
+Subject: [PATCH 3/3] Lab 10 step 3: version 3 -> 4, split ingredient text
+ (manual migration) + end-to-end test
+
+---
+ .../data/db/RecipeDatabaseMigrationTest.kt    | 55 +++++++++++++++++++
+ .../com/example/restapi/data/db/Entities.kt   |  7 ++-
+ .../com/example/restapi/data/db/Migrations.kt | 34 ++++++++++++
+ .../example/restapi/data/db/RecipeDatabase.kt |  4 +-
+ .../data/db/RoomFavoritesRepository.kt        | 12 +++-
+ 5 files changed, 107 insertions(+), 5 deletions(-)
+
+diff --git a/app/shared/src/jvmTest/kotlin/com/example/restapi/data/db/RecipeDatabaseMigrationTest.kt b/app/shared/src/jvmTest/kotlin/com/example/restapi/data/db/RecipeDatabaseMigrationTest.kt
+index 1dd4612..9cdcfb3 100644
+--- a/app/shared/src/jvmTest/kotlin/com/example/restapi/data/db/RecipeDatabaseMigrationTest.kt
++++ b/app/shared/src/jvmTest/kotlin/com/example/restapi/data/db/RecipeDatabaseMigrationTest.kt
+@@ -1,8 +1,10 @@
+ package com.example.restapi.data.db
+ 
++import androidx.room3.Room
+ import androidx.room3.testing.MigrationTestHelper
+ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+ import androidx.sqlite.execSQL
++import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.test.runTest
+ import java.nio.file.Files
+ import java.nio.file.Path
+@@ -61,4 +63,57 @@ class RecipeDatabaseMigrationTest {
+         }
+         v3.close()
+     }
++
++    @Test
++    fun migrate3To4_ingredientTextIsSplitAndNothingIsLost() = runTest {
++        val helper = helper()
++        val v3 = helper.createDatabase(3)
++        v3.execSQL("INSERT INTO recipe (id, name, cuisine, image, rating, difficulty) VALUES (1, 'Pizza', 'Italian', '', 4.6, 'Easy')")
++        v3.execSQL("INSERT INTO recipe_details (recipeId, servings, prepTimeMinutes, cookTimeMinutes, caloriesPerServing) VALUES (1, 4, 20, 15, 300)")
++        v3.execSQL("INSERT INTO ingredient (id, recipeId, position, text) VALUES (10, 1, 0, 'Pizza dough')")
++        v3.execSQL("INSERT INTO ingredient (id, recipeId, position, text) VALUES (11, 1, 1, 'Fresh mozzarella cheese, sliced')")
++        v3.execSQL("INSERT INTO ingredient (id, recipeId, position, text) VALUES (12, 1, 2, 'Salt, black pepper, to taste')")
++        v3.close()
++
++        val v4 = helper.runMigrationsAndValidate(4, listOf(MIGRATION_3_4))
++
++        // The ids and the link to the recipe are the same, the text is cut at the first comma.
++        val rows = v4.prepare(
++            "SELECT i.id, i.name, i.note, r.name FROM ingredient i JOIN recipe r ON r.id = i.recipeId ORDER BY i.position",
++        ).use { statement ->
++            buildList { while (statement.step()) add(listOf(statement.getLong(0).toString(), statement.getText(1), statement.getText(2), statement.getText(3))) }
++        }
++        assertEquals(
++            listOf(
++                listOf("10", "Pizza dough", "", "Pizza"),
++                listOf("11", "Fresh mozzarella cheese", "sliced", "Pizza"),
++                listOf("12", "Salt", "black pepper, to taste", "Pizza"),
++            ),
++            rows,
++        )
++        v4.close()
++    }
++
++    @Test
++    fun migrateAll_aDatabaseCreatedInVersion1OpensInVersion4() = runTest {
++        // A file written by the first version of the app...
++        val helper = helper()
++        val v1 = helper.createDatabase(1)
++        v1.execSQL("INSERT INTO recipe (id, title, cuisine, image, rating) VALUES (5, 'Pasta', 'Italian', '', 4.4)")
++        v1.execSQL("INSERT INTO recipe_details (recipeId, servings, prepTimeMinutes, cookTimeMinutes, caloriesPerServing) VALUES (5, 2, 10, 10, 400)")
++        v1.execSQL("INSERT INTO ingredient (recipeId, position, text) VALUES (5, 0, 'Spaghetti, 200 g')")
++        v1.close()
++
++        // ...is opened by the real database class of the app, with all the migrations and the real DAOs.
++        val database = getRoomDatabase(Room.databaseBuilder<RecipeDatabase>(name = dbFile.toString()))
++        try {
++            val saved = RoomFavoritesRepository(database).observeSaved().first().single()
++            assertEquals("Pasta", saved.name)
++            assertEquals("Easy", saved.difficulty)
++            assertEquals(20, saved.totalMinutes)
++            assertEquals(listOf("Spaghetti, 200 g"), saved.ingredients)
++        } finally {
++            database.close()
++        }
++    }
+ }
+diff --git a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Entities.kt b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Entities.kt
+index c194bd7..9a57c93 100644
+--- a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Entities.kt
++++ b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Entities.kt
+@@ -14,7 +14,7 @@ import androidx.room3.Relation
+  * Version 1 is deliberately a little careless (the next lab fixes it with migrations):
+  *  - (fixed in version 2) the recipe had no `difficulty` column, although the JSON has it;
+  *  - (fixed in version 3) the recipe name was called `title`;
+- *  - an ingredient is one `text` column such as "Fresh mozzarella cheese, sliced".
++ *  - (fixed in version 4) an ingredient was one `text` column such as "Fresh mozzarella cheese, sliced".
+  */
+ @Entity(tableName = "recipe")
+ data class RecipeEntity(
+@@ -52,7 +52,10 @@ data class IngredientEntity(
+     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+     val recipeId: Int,
+     val position: Int,
+-    val text: String,
++    /** Versions 1-3 had one `text` column: "Fresh mozzarella cheese, sliced". Version 4 splits it in two. */
++    val name: String,
++    /** What follows the first comma ("sliced"); empty when there is nothing to add. */
++    val note: String,
+ )
+ 
+ /** The 1:1 relation. `details` is nullable: a recipe row can exist without its numbers. */
+diff --git a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Migrations.kt b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Migrations.kt
+index 491f23b..4c50568 100644
+--- a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Migrations.kt
++++ b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Migrations.kt
+@@ -2,6 +2,9 @@ package com.example.restapi.data.db
+ 
+ import androidx.room3.RenameColumn
+ import androidx.room3.migration.AutoMigrationSpec
++import androidx.room3.migration.Migration
++import androidx.sqlite.SQLiteConnection
++import androidx.sqlite.execSQL
+ 
+ /**
+  * Room cannot know that `title` became `name` (it looks like "one column dropped, another one added"),
+@@ -9,3 +12,34 @@ import androidx.room3.migration.AutoMigrationSpec
+  */
+ @RenameColumn(tableName = "recipe", fromColumnName = "title", toColumnName = "name")
+ class Migration2To3 : AutoMigrationSpec
++
++/**
++ * 3 -> 4, by hand: one column becomes two, and Room cannot invent how to cut the old text.
++ * The recipe is: create the new table (the SQL is copied from 4.json) -> copy the rows with a conversion ->
++ * drop the old table -> rename the new one -> create the indices. The ids of the rows and the links to
++ * the recipes are copied unchanged.
++ */
++val MIGRATION_3_4 = object : Migration(3, 4) {
++    override suspend fun migrate(connection: SQLiteConnection) {
++        connection.execSQL(
++            "CREATE TABLE IF NOT EXISTS `ingredient_new` (" +
++                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
++                "`recipeId` INTEGER NOT NULL, " +
++                "`position` INTEGER NOT NULL, " +
++                "`name` TEXT NOT NULL, " +
++                "`note` TEXT NOT NULL, " +
++                "FOREIGN KEY(`recipeId`) REFERENCES `recipe`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
++        )
++        // Before the first comma is the name, after it is the note ("" when there is no comma).
++        connection.execSQL(
++            "INSERT INTO `ingredient_new` (`id`, `recipeId`, `position`, `name`, `note`) " +
++                "SELECT `id`, `recipeId`, `position`, " +
++                "CASE WHEN instr(`text`, ',') > 0 THEN trim(substr(`text`, 1, instr(`text`, ',') - 1)) ELSE trim(`text`) END, " +
++                "CASE WHEN instr(`text`, ',') > 0 THEN trim(substr(`text`, instr(`text`, ',') + 1)) ELSE '' END " +
++                "FROM `ingredient`",
++        )
++        connection.execSQL("DROP TABLE `ingredient`")
++        connection.execSQL("ALTER TABLE `ingredient_new` RENAME TO `ingredient`")
++        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_ingredient_recipeId` ON `ingredient` (`recipeId`)")
++    }
++}
+diff --git a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RecipeDatabase.kt b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RecipeDatabase.kt
+index c2f452c..b133337 100644
+--- a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RecipeDatabase.kt
++++ b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RecipeDatabase.kt
+@@ -10,12 +10,13 @@ import kotlinx.coroutines.Dispatchers
+ 
+ @Database(
+     entities = [RecipeEntity::class, RecipeDetailsEntity::class, IngredientEntity::class],
+-    version = 3,
++    version = 4,
+     // One change - one version: a new column with a default value is something Room can migrate by itself.
+     autoMigrations = [
+         AutoMigration(from = 1, to = 2),
+         AutoMigration(from = 2, to = 3, spec = Migration2To3::class),
+     ],
++    // 3 -> 4 is not here: it is the manual MIGRATION_3_4, registered in getRoomDatabase().
+ )
+ @ConstructedBy(RecipeDatabaseConstructor::class)
+ abstract class RecipeDatabase : RoomDatabase() {
+@@ -34,5 +35,6 @@ expect object RecipeDatabaseConstructor : RoomDatabaseConstructor<RecipeDatabase
+ fun getRoomDatabase(builder: RoomDatabase.Builder<RecipeDatabase>): RecipeDatabase =
+     builder
+         .setDriver(BundledSQLiteDriver())
++        .addMigrations(MIGRATION_3_4)
+         .setQueryCoroutineContext(Dispatchers.IO)
+         .build()
+diff --git a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RoomFavoritesRepository.kt b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RoomFavoritesRepository.kt
+index 3c1644a..1ef2d19 100644
+--- a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RoomFavoritesRepository.kt
++++ b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RoomFavoritesRepository.kt
+@@ -29,7 +29,7 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
+                     prepTimeMinutes = details?.prepTimeMinutes ?: 0,
+                     cookTimeMinutes = details?.cookTimeMinutes ?: 0,
+                     caloriesPerServing = details?.caloriesPerServing ?: 0,
+-                    ingredients = ingredientsById[recipe.id].orEmpty().map { it.text },
++                    ingredients = ingredientsById[recipe.id].orEmpty().map { it.fullText() },
+                 )
+             }
+         }
+@@ -48,7 +48,7 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
+                     caloriesPerServing = recipe.caloriesPerServing,
+                 ),
+                 ingredients = recipe.ingredients.mapIndexed { index, text ->
+-                    IngredientEntity(recipeId = recipe.id, position = index, text = text)
++                    splitIngredient(text).let { (name, note) -> IngredientEntity(recipeId = recipe.id, position = index, name = name, note = note) }
+                 },
+             )
+         }
+@@ -56,3 +56,11 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
+ 
+     override suspend fun remove(id: Int) = dao.deleteById(id)
+ }
++
++/** "Fresh mozzarella cheese, sliced" -> ("Fresh mozzarella cheese", "sliced"). The same rule as MIGRATION_3_4. */
++internal fun splitIngredient(text: String): Pair<String, String> {
++    val comma = text.indexOf(',')
++    return if (comma < 0) text to "" else text.substring(0, comma).trim() to text.substring(comma + 1).trim()
++}
++
++internal fun IngredientEntity.fullText(): String = if (note.isEmpty()) name else "$name, $note"
+-- 
+2.43.0
+

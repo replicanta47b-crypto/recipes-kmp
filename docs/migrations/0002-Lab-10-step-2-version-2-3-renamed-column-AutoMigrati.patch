@@ -1,0 +1,150 @@
+From ea0465c2d3e061b9e3effafcf67f012de4ae9607 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 05:42:13 +0200
+Subject: [PATCH 2/3] Lab 10 step 2: version 2 -> 3, renamed column
+ (AutoMigrationSpec)
+
+---
+ .../data/db/RecipeDatabaseMigrationTest.kt    | 19 ++++++++++++++++++-
+ .../com/example/restapi/data/db/Daos.kt       |  6 +++---
+ .../com/example/restapi/data/db/Entities.kt   |  5 +++--
+ .../com/example/restapi/data/db/Migrations.kt | 11 +++++++++++
+ .../example/restapi/data/db/RecipeDatabase.kt |  7 +++++--
+ .../data/db/RoomFavoritesRepository.kt        |  2 +-
+ 6 files changed, 41 insertions(+), 9 deletions(-)
+ create mode 100644 app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Migrations.kt
+
+diff --git a/app/shared/src/jvmTest/kotlin/com/example/restapi/data/db/RecipeDatabaseMigrationTest.kt b/app/shared/src/jvmTest/kotlin/com/example/restapi/data/db/RecipeDatabaseMigrationTest.kt
+index bc5cdf9..1dd4612 100644
+--- a/app/shared/src/jvmTest/kotlin/com/example/restapi/data/db/RecipeDatabaseMigrationTest.kt
++++ b/app/shared/src/jvmTest/kotlin/com/example/restapi/data/db/RecipeDatabaseMigrationTest.kt
+@@ -24,7 +24,7 @@ class RecipeDatabaseMigrationTest {
+         driver = BundledSQLiteDriver(),
+         databaseClass = RecipeDatabase::class,
+         databaseFactory = { RecipeDatabaseConstructor.initialize() },
+-        autoMigrationSpecs = emptyList(),
++        autoMigrationSpecs = listOf(Migration2To3()),
+     )
+ 
+     @Test
+@@ -44,4 +44,21 @@ class RecipeDatabaseMigrationTest {
+         assertEquals(listOf("Easy", "Easy"), difficulties)
+         v2.close()
+     }
++
++    @Test
++    fun migrate2To3_theRenamedColumnKeepsItsData() = runTest {
++        val helper = helper()
++        val v2 = helper.createDatabase(2)
++        v2.execSQL("INSERT INTO recipe (id, title, cuisine, image, rating, difficulty) VALUES (7, 'Tiramisu', 'Italian', '', 4.8, 'Medium')")
++        v2.close()
++
++        val v3 = helper.runMigrationsAndValidate(3, emptyList())
++
++        v3.prepare("SELECT name, difficulty FROM recipe WHERE id = 7").use { statement ->
++            assertEquals(true, statement.step())
++            assertEquals("Tiramisu", statement.getText(0))
++            assertEquals("Medium", statement.getText(1))
++        }
++        v3.close()
++    }
+ }
+diff --git a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Daos.kt b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Daos.kt
+index e3ec585..fcf7c0d 100644
+--- a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Daos.kt
++++ b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Daos.kt
+@@ -37,17 +37,17 @@ abstract class RecipeDao {
+     @Query("SELECT id FROM recipe")
+     abstract fun observeIds(): Flow<List<Int>>
+ 
+-    @Query("SELECT * FROM recipe ORDER BY title")
++    @Query("SELECT * FROM recipe ORDER BY name")
+     abstract fun observeAll(): Flow<List<RecipeEntity>>
+ 
+     /** 1:1 */
+     @Transaction
+-    @Query("SELECT * FROM recipe ORDER BY title")
++    @Query("SELECT * FROM recipe ORDER BY name")
+     abstract fun observeRecipeWithDetails(): Flow<List<RecipeWithDetails>>
+ 
+     /** 1:N */
+     @Transaction
+-    @Query("SELECT * FROM recipe ORDER BY title")
++    @Query("SELECT * FROM recipe ORDER BY name")
+     abstract fun observeRecipeWithIngredients(): Flow<List<RecipeWithIngredients>>
+ 
+     /** Saves the whole aggregate or nothing. */
+diff --git a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Entities.kt b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Entities.kt
+index e0b66b5..c194bd7 100644
+--- a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Entities.kt
++++ b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Entities.kt
+@@ -13,14 +13,15 @@ import androidx.room3.Relation
+  *
+  * Version 1 is deliberately a little careless (the next lab fixes it with migrations):
+  *  - (fixed in version 2) the recipe had no `difficulty` column, although the JSON has it;
+- *  - the recipe title is called `title`, but it is a name;
++ *  - (fixed in version 3) the recipe name was called `title`;
+  *  - an ingredient is one `text` column such as "Fresh mozzarella cheese, sliced".
+  */
+ @Entity(tableName = "recipe")
+ data class RecipeEntity(
+     /** The id of the recipe on the server, so a recipe cannot be saved twice. */
+     @PrimaryKey val id: Int,
+-    val title: String,
++    /** Was called `title` up to version 2 (renamed with a RenameColumn migration spec). */
++    val name: String,
+     val cuisine: String,
+     val image: String,
+     val rating: Double,
+diff --git a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Migrations.kt b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Migrations.kt
+new file mode 100644
+index 0000000..491f23b
+--- /dev/null
++++ b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/Migrations.kt
+@@ -0,0 +1,11 @@
++package com.example.restapi.data.db
++
++import androidx.room3.RenameColumn
++import androidx.room3.migration.AutoMigrationSpec
++
++/**
++ * Room cannot know that `title` became `name` (it looks like "one column dropped, another one added"),
++ * so the build stops with an error until this specification tells it.
++ */
++@RenameColumn(tableName = "recipe", fromColumnName = "title", toColumnName = "name")
++class Migration2To3 : AutoMigrationSpec
+diff --git a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RecipeDatabase.kt b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RecipeDatabase.kt
+index ea2b79e..c2f452c 100644
+--- a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RecipeDatabase.kt
++++ b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RecipeDatabase.kt
+@@ -10,9 +10,12 @@ import kotlinx.coroutines.Dispatchers
+ 
+ @Database(
+     entities = [RecipeEntity::class, RecipeDetailsEntity::class, IngredientEntity::class],
+-    version = 2,
++    version = 3,
+     // One change - one version: a new column with a default value is something Room can migrate by itself.
+-    autoMigrations = [AutoMigration(from = 1, to = 2)],
++    autoMigrations = [
++        AutoMigration(from = 1, to = 2),
++        AutoMigration(from = 2, to = 3, spec = Migration2To3::class),
++    ],
+ )
+ @ConstructedBy(RecipeDatabaseConstructor::class)
+ abstract class RecipeDatabase : RoomDatabase() {
+diff --git a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RoomFavoritesRepository.kt b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RoomFavoritesRepository.kt
+index 968db04..3c1644a 100644
+--- a/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RoomFavoritesRepository.kt
++++ b/app/shared/src/roomMain/kotlin/com/example/restapi/data/db/RoomFavoritesRepository.kt
+@@ -20,7 +20,7 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
+             withDetails.map { (recipe, details) ->
+                 SavedRecipe(
+                     id = recipe.id,
+-                    name = recipe.title,
++                    name = recipe.name,
+                     cuisine = recipe.cuisine,
+                     image = recipe.image,
+                     rating = recipe.rating,
+-- 
+2.43.0
+
