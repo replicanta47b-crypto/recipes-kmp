@@ -24,7 +24,7 @@ class RecipeDatabaseMigrationTest {
         driver = BundledSQLiteDriver(),
         databaseClass = RecipeDatabase::class,
         databaseFactory = { RecipeDatabaseConstructor.initialize() },
-        autoMigrationSpecs = emptyList(),
+        autoMigrationSpecs = listOf(Migration2To3()),
     )
 
     @Test
@@ -43,5 +43,22 @@ class RecipeDatabaseMigrationTest {
         }
         assertEquals(listOf("Easy", "Easy"), difficulties)
         v2.close()
+    }
+
+    @Test
+    fun migrate2To3_theRenamedColumnKeepsItsData() = runTest {
+        val helper = helper()
+        val v2 = helper.createDatabase(2)
+        v2.execSQL("INSERT INTO recipe (id, title, cuisine, image, rating, difficulty) VALUES (7, 'Tiramisu', 'Italian', '', 4.8, 'Medium')")
+        v2.close()
+
+        val v3 = helper.runMigrationsAndValidate(3, emptyList())
+
+        v3.prepare("SELECT name, difficulty FROM recipe WHERE id = 7").use { statement ->
+            assertEquals(true, statement.step())
+            assertEquals("Tiramisu", statement.getText(0))
+            assertEquals("Medium", statement.getText(1))
+        }
+        v3.close()
     }
 }

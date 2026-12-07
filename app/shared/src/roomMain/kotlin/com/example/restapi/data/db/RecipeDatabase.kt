@@ -10,9 +10,12 @@ import kotlinx.coroutines.Dispatchers
 
 @Database(
     entities = [RecipeEntity::class, RecipeDetailsEntity::class, IngredientEntity::class],
-    version = 2,
+    version = 3,
     // One change - one version: a new column with a default value is something Room can migrate by itself.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3, spec = Migration2To3::class),
+    ],
 )
 @ConstructedBy(RecipeDatabaseConstructor::class)
 abstract class RecipeDatabase : RoomDatabase() {

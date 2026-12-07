@@ -13,14 +13,15 @@ import androidx.room3.Relation
  *
  * Version 1 is deliberately a little careless (the next lab fixes it with migrations):
  *  - (fixed in version 2) the recipe had no `difficulty` column, although the JSON has it;
- *  - the recipe title is called `title`, but it is a name;
+ *  - (fixed in version 3) the recipe name was called `title`;
  *  - an ingredient is one `text` column such as "Fresh mozzarella cheese, sliced".
  */
 @Entity(tableName = "recipe")
 data class RecipeEntity(
     /** The id of the recipe on the server, so a recipe cannot be saved twice. */
     @PrimaryKey val id: Int,
-    val title: String,
+    /** Was called `title` up to version 2 (renamed with a RenameColumn migration spec). */
+    val name: String,
     val cuisine: String,
     val image: String,
     val rating: Double,

@@ -20,7 +20,7 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
             withDetails.map { (recipe, details) ->
                 SavedRecipe(
                     id = recipe.id,
-                    name = recipe.title,
+                    name = recipe.name,
                     cuisine = recipe.cuisine,
                     image = recipe.image,
                     rating = recipe.rating,

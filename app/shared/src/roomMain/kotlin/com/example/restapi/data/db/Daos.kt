@@ -37,17 +37,17 @@ abstract class RecipeDao {
     @Query("SELECT id FROM recipe")
     abstract fun observeIds(): Flow<List<Int>>
 
-    @Query("SELECT * FROM recipe ORDER BY title")
+    @Query("SELECT * FROM recipe ORDER BY name")
     abstract fun observeAll(): Flow<List<RecipeEntity>>
 
     /** 1:1 */
     @Transaction
-    @Query("SELECT * FROM recipe ORDER BY title")
+    @Query("SELECT * FROM recipe ORDER BY name")
     abstract fun observeRecipeWithDetails(): Flow<List<RecipeWithDetails>>
 
     /** 1:N */
     @Transaction
-    @Query("SELECT * FROM recipe ORDER BY title")
+    @Query("SELECT * FROM recipe ORDER BY name")
     abstract fun observeRecipeWithIngredients(): Flow<List<RecipeWithIngredients>>
 
     /** Saves the whole aggregate or nothing. */
