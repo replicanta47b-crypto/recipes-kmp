@@ -53,6 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.restapi.domain.auth.PasswordError
 import com.example.restapi.domain.auth.UsernameError
 import com.example.restapi.ui.common.AdaptiveLayout
+import com.example.restapi.ui.common.FrostedCard
+import com.example.restapi.ui.common.glassBackdrop
 import com.example.restapi.ui.common.ObserveEvents
 import com.example.restapi.ui.common.rememberAdaptiveLayout
 import com.example.restapi.ui.common.message
@@ -133,14 +135,13 @@ internal fun AuthScreen(
         Row(
             modifier = modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .glassBackdrop()
                 .safeContentPadding(),
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -157,7 +158,9 @@ internal fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                AuthForm(state, onAction, signIn, onCreateAccount, Modifier.widthIn(max = FORM_MAX_WIDTH))
+                FrostedCard(Modifier.widthIn(max = FORM_MAX_WIDTH)) {
+                    AuthForm(state, onAction, signIn, onCreateAccount)
+                }
             }
         }
     } else {
@@ -166,7 +169,7 @@ internal fun AuthScreen(
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .glassBackdrop()
                 .safeContentPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
@@ -176,7 +179,9 @@ internal fun AuthScreen(
         ) {
             AuthHeader(compact = layout.isCompactHeight)
             Spacer(Modifier.height(32.dp))
-            AuthForm(state, onAction, signIn, onCreateAccount, Modifier.widthIn(max = FORM_MAX_WIDTH))
+            FrostedCard(Modifier.widthIn(max = FORM_MAX_WIDTH)) {
+                    AuthForm(state, onAction, signIn, onCreateAccount)
+                }
         }
     }
 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.restapi.ui.common.AdaptiveLayout
+import com.example.restapi.ui.common.glassBackdrop
 import com.example.restapi.ui.common.ObserveEvents
 import com.example.restapi.ui.common.rememberAdaptiveLayout
 import kotlinx.coroutines.launch
@@ -97,7 +98,7 @@ internal fun OnboardingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .glassBackdrop()
             .safeContentPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {

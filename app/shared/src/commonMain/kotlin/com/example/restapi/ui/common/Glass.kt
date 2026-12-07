@@ -3,6 +3,8 @@ package com.example.restapi.ui.common
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -71,5 +73,26 @@ internal fun GlassSurface(
             .border(1.dp, edge, shape),
     ) {
         content()
+    }
+}
+
+/**
+ * A calm translucent card for forms (sign in, register): the coloured spots of [glassBackdrop] shine through it,
+ * and the same light edge as on the glass panels ties the screens together. No blur is needed, so it also
+ * looks right where the platform cannot blur.
+ */
+@Composable
+internal fun FrostedCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(32.dp)
+    val edge = remember {
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.30f)))
+    }
+    Surface(
+        modifier = modifier.border(1.dp, edge, shape),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
+        tonalElevation = 0.dp,
+    ) {
+        Box(Modifier.padding(24.dp)) { content() }
     }
 }

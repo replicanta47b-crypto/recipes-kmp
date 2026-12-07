@@ -26,6 +26,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -71,6 +72,7 @@ import com.example.restapi.ui.recipes.sortLabel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import restapi.app.shared.generated.resources.Res
@@ -78,6 +80,8 @@ import restapi.app.shared.generated.resources.filter_cuisine
 import restapi.app.shared.generated.resources.filter_difficulty
 import restapi.app.shared.generated.resources.filter_meal
 import restapi.app.shared.generated.resources.home_clear_filters
+import restapi.app.shared.generated.resources.ic_favorite
+import restapi.app.shared.generated.resources.ic_restaurant
 import restapi.app.shared.generated.resources.home_empty
 import restapi.app.shared.generated.resources.home_greeting
 import restapi.app.shared.generated.resources.home_heading
@@ -137,17 +141,20 @@ internal fun HomeRoute(
                 }
             }
         }
-        NavigationBar {
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            tonalElevation = 0.dp,
+        ) {
             NavigationBarItem(
                 selected = tab == 0,
                 onClick = { tab = 0 },
-                icon = { Text("⌂", style = MaterialTheme.typography.titleLarge) },
+                icon = { Icon(painterResource(Res.drawable.ic_restaurant), contentDescription = null) },
                 label = { Text(stringResource(Res.string.tab_recipes)) },
             )
             NavigationBarItem(
                 selected = tab == 1,
                 onClick = { tab = 1 },
-                icon = { Text("♥", style = MaterialTheme.typography.titleLarge) },
+                icon = { Icon(painterResource(Res.drawable.ic_favorite), contentDescription = null) },
                 label = { Text(stringResource(Res.string.tab_saved)) },
             )
         }

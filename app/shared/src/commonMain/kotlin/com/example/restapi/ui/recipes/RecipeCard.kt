@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +58,14 @@ internal fun RecipeCard(recipe: Recipe, onClick: () -> Unit, modifier: Modifier 
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .hazeSource(photoState),
             contentScale = ContentScale.Crop,
+        )
+        // A dark veil rising from the bottom: the panel and the photo never fight for the eye.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(160.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.40f)))),
         )
         Row(
             modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
@@ -139,6 +148,7 @@ internal fun SaveButton(isSaved: Boolean, onClick: () -> Unit, modifier: Modifie
         text = if (isSaved) "♥" else "♡",
         modifier = modifier
             .clip(CircleShape)
+            .background(if (isSaved) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 2.dp),
         style = MaterialTheme.typography.headlineSmall,
