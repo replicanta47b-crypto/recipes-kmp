@@ -5,7 +5,8 @@ import com.example.restapi.data.network.createHttpClient
 import com.example.restapi.data.onboarding.SettingsOnboardingRepository
 import com.example.restapi.data.recipes.RecipeRepositoryImpl
 import com.example.restapi.domain.recipes.GetRecipeUseCase
-import com.example.restapi.domain.recipes.GetRecipesUseCase
+import com.example.restapi.domain.recipes.GetRecipeFacetsUseCase
+import com.example.restapi.domain.recipes.GetRecipesPageUseCase
 import com.example.restapi.domain.recipes.RecipeRepository
 import com.example.restapi.ui.recipes.RecipeDetailViewModel
 import com.example.restapi.data.security.SecureTokenStorage
@@ -58,7 +59,8 @@ internal val appModule = module {
     factoryOf(::LogoutUseCase)
     factoryOf(::GetCurrentUserUseCase)
     factoryOf(::IsAuthorizedUseCase)
-    factoryOf(::GetRecipesUseCase)
+    factoryOf(::GetRecipesPageUseCase)
+    factoryOf(::GetRecipeFacetsUseCase)
     factoryOf(::GetRecipeUseCase)
 
     // presentation

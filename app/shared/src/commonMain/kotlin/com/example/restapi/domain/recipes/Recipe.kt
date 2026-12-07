@@ -19,6 +19,18 @@ internal data class Recipe(
     val totalMinutes: Int get() = prepTimeMinutes + cookTimeMinutes
 }
 
+/** One page of the list plus what is needed to know whether there is more: the size of the whole list. */
+internal data class RecipePage(val items: List<Recipe>, val total: Int, val skip: Int) {
+    val hasMore: Boolean get() = items.isNotEmpty() && skip + items.size < total
+}
+
+/** What can be chosen in the filter drop-downs. */
+internal data class RecipeFacets(
+    val mealTypes: List<String> = emptyList(),
+    val cuisines: List<String> = emptyList(),
+    val difficulties: List<String> = emptyList(),
+)
+
 internal enum class RecipeSort { Default, Rating, Quickest, Lightest }
 
 /** Everything the user can choose on the home screen. Empty sets mean "no restriction". */
@@ -36,15 +48,22 @@ internal data class RecipeFilter(
 }
 
 /**
+ * The drop-down part of the filter (meal type, cuisine, difficulty). The server cannot combine several values,
+ * so it is applied to every loaded page on the device; the text query and the sort order are sent to the server.
+ */
+internal fun Recipe.matchesOptions(filter: RecipeFilter): Boolean =
+    (filter.mealTypes.isEmpty() || mealTypes.any { it in filter.mealTypes }) &&
+        (filter.cuisines.isEmpty() || cuisine in filter.cuisines) &&
+        (filter.difficulties.isEmpty() || difficulty in filter.difficulties)
+
+/**
  * Search, multi-select filters and sorting. The query is looked for in the name, the cuisine and the
  * ingredients. Inside one group the options are alternatives (Breakfast OR Lunch), the groups are combined with AND.
  */
 internal fun List<Recipe>.applyFilter(filter: RecipeFilter): List<Recipe> {
     val text = filter.query.trim()
     val matched = filter { recipe ->
-        (filter.mealTypes.isEmpty() || recipe.mealTypes.any { it in filter.mealTypes }) &&
-            (filter.cuisines.isEmpty() || recipe.cuisine in filter.cuisines) &&
-            (filter.difficulties.isEmpty() || recipe.difficulty in filter.difficulties) &&
+        recipe.matchesOptions(filter) &&
             (text.isEmpty() ||
                 recipe.name.contains(text, ignoreCase = true) ||
                 recipe.cuisine.contains(text, ignoreCase = true) ||

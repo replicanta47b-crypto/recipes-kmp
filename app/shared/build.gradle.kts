@@ -74,6 +74,8 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.kermit)
             implementation(libs.ksafe)
+            implementation(libs.paging.common)
+            implementation(libs.paging.compose)
             implementation(libs.coil.compose)
             implementation(libs.haze)
             implementation(libs.haze.glass)

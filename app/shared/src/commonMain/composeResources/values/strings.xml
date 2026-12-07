@@ -85,7 +85,6 @@
     <string name="sort_quickest">Quickest</string>
     <string name="sort_lightest">Fewest calories</string>
     <string name="home_clear_filters">Clear</string>
-    <string name="home_results">%1$d of %2$d recipes</string>
 
     <string name="auth_create_account">New here? Create an account</string>
     <string name="register_title">Create account</string>
@@ -102,4 +101,7 @@
     <string name="register_email_error_invalid">Enter a valid email, like name@example.com</string>
     <string name="register_confirm_error_mismatch">Passwords do not match</string>
     <string name="error_username_taken">This username is already taken. Choose another one</string>
+    <string name="home_pick_recipe">Pick a recipe on the left</string>
+    <string name="home_refresh">Reload from the start</string>
+    <string name="home_shown">Shown: %1$d</string>
 </resources>

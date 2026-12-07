@@ -53,7 +53,8 @@ import restapi.app.shared.generated.resources.recipe_servings
 @Composable
 internal fun RecipeDetailRoute(
     id: Int,
-    onBack: () -> Unit,
+    /** `null` when the recipe sits in the right pane of the split layout: there is nothing to go back to. */
+    onBack: (() -> Unit)?,
     viewModel: RecipeDetailViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -74,11 +75,11 @@ internal fun RecipeDetailRoute(
         when {
             recipe != null -> RecipeDetailContent(recipe, pageState, onBack)
             state.isLoading -> {
-                BackButton(onBack, Modifier.align(Alignment.TopStart).padding(12.dp))
+                onBack?.let { BackButton(it, Modifier.align(Alignment.TopStart).padding(12.dp)) }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
             else -> {
-                BackButton(onBack, Modifier.align(Alignment.TopStart).padding(12.dp))
+                onBack?.let { BackButton(it, Modifier.align(Alignment.TopStart).padding(12.dp)) }
                 Column(
                     Modifier.fillMaxSize().padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -110,7 +111,7 @@ private fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RecipeDetailContent(recipe: Recipe, pageState: HazeState, onBack: () -> Unit) {
+private fun RecipeDetailContent(recipe: Recipe, pageState: HazeState, onBack: (() -> Unit)?) {
     val heroState = rememberHazeState()
 
     // On a wide window the content keeps a readable width and is centered.
@@ -132,13 +133,15 @@ private fun RecipeDetailContent(recipe: Recipe, pageState: HazeState, onBack: ()
                         .hazeSource(heroState),
                     contentScale = ContentScale.Crop,
                 )
-                GlassSurface(
-                    hazeState = heroState,
-                    shape = CircleShape,
-                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
-                    tintAlpha = 0.40f,
-                ) {
-                    BackButton(onBack)
+                if (onBack != null) {
+                    GlassSurface(
+                        hazeState = heroState,
+                        shape = CircleShape,
+                        modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+                        tintAlpha = 0.40f,
+                    ) {
+                        BackButton(onBack)
+                    }
                 }
             }
 

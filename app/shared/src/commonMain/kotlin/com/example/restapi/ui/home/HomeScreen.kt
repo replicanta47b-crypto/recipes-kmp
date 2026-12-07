@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +47,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
+import com.example.restapi.domain.common.AppError
+import com.example.restapi.domain.recipes.Recipe
 import com.example.restapi.domain.recipes.RecipeSort
+import com.example.restapi.ui.common.rememberAdaptiveLayout
+import com.example.restapi.ui.recipes.RecipeDetailRoute
 import com.example.restapi.ui.common.GlassSurface
 import com.example.restapi.ui.common.ObserveEvents
 import com.example.restapi.ui.common.glassBackdrop
@@ -68,7 +77,9 @@ import restapi.app.shared.generated.resources.home_clear_filters
 import restapi.app.shared.generated.resources.home_empty
 import restapi.app.shared.generated.resources.home_greeting
 import restapi.app.shared.generated.resources.home_heading
-import restapi.app.shared.generated.resources.home_results
+import restapi.app.shared.generated.resources.home_pick_recipe
+import restapi.app.shared.generated.resources.home_refresh
+import restapi.app.shared.generated.resources.home_shown
 import restapi.app.shared.generated.resources.home_retry
 import restapi.app.shared.generated.resources.home_search_hint
 import restapi.app.shared.generated.resources.home_show_intro
@@ -83,6 +94,10 @@ internal fun HomeRoute(
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val recipes = viewModel.recipes.collectAsLazyPagingItems()
+    val layout = rememberAdaptiveLayout()
+    // The recipe shown in the right pane of the split layout; survives rotation and window resizing.
+    var selectedId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     ObserveEvents(viewModel.events) { event ->
         when (event) {
@@ -91,24 +106,66 @@ internal fun HomeRoute(
         }
     }
 
-    HomeScreen(state = state, onAction = viewModel::onAction, onOpenRecipe = onOpenRecipe)
+    val onAction: (HomeAction) -> Unit = viewModel::onAction
+
+    if (layout.isSplit) {
+        // List-detail: the list stays on the left, the chosen recipe opens on the right, no navigation needed.
+        Row(Modifier.fillMaxSize()) {
+            HomeScreen(
+                state = state,
+                recipes = recipes,
+                onAction = onAction,
+                onOpenRecipe = { selectedId = it },
+                selectedId = selectedId,
+                modifier = Modifier.weight(0.42f).fillMaxHeight(),
+            )
+            Box(Modifier.weight(0.58f).fillMaxHeight()) {
+                val id = selectedId
+                if (id == null) {
+                    DetailPlaceholder()
+                } else {
+                    RecipeDetailRoute(id = id, onBack = null)
+                }
+            }
+        }
+    } else {
+        HomeScreen(state = state, recipes = recipes, onAction = onAction, onOpenRecipe = onOpenRecipe)
+    }
+}
+
+@Composable
+private fun DetailPlaceholder() {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeContentPadding(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.home_pick_recipe),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 /**
  * Recipes under a floating glass header. The grid scrolls below the header, so the photos blur through it.
- * The grid adapts: one column on a phone, more on a wide window.
+ * The recipes arrive page by page: the next page is requested when the user nears the end of the list.
  */
 @Composable
 internal fun HomeScreen(
     state: HomeState,
+    recipes: LazyPagingItems<Recipe>,
     onAction: (HomeAction) -> Unit,
     onOpenRecipe: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    selectedId: Int? = null,
 ) {
     val hazeState = rememberHazeState()
     val density = LocalDensity.current
     var headerHeight by remember { mutableStateOf(0.dp) }
-    val recipes = state.visibleRecipes
+    val refresh = recipes.loadState.refresh
+    val append = recipes.loadState.append
 
     Box(
         modifier = modifier
@@ -125,30 +182,28 @@ internal fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                when {
-                    state.isLoading -> item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
+                // Stable keys: the grid keeps its scroll position and animates correctly when the list changes.
+                items(count = recipes.itemCount, key = recipes.itemKey { it.id }) { index ->
+                    recipes[index]?.let { recipe ->
+                        RecipeCard(
+                            recipe = recipe,
+                            onClick = { onOpenRecipe(recipe.id) },
+                            selected = recipe.id == selectedId,
+                        )
                     }
-                    state.error != null -> item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            Text(
-                                text = stringResource(state.error.message()),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
-                            Button(onClick = { onAction(HomeAction.Retry) }) {
-                                Text(stringResource(Res.string.home_retry))
-                            }
-                        }
+                }
+
+                // First load (or reload from the start).
+                if (refresh is LoadState.Loading && recipes.itemCount == 0) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { LoadingIndicator() }
+                }
+                if (refresh is LoadState.Error && recipes.itemCount == 0) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        ErrorWithRetry(refresh.error.toAppError(), onRetry = { recipes.retry() })
                     }
-                    recipes.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                }
+                if (refresh is LoadState.NotLoading && recipes.itemCount == 0) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(
                             text = stringResource(Res.string.home_empty),
                             modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
@@ -157,8 +212,15 @@ internal fun HomeScreen(
                             textAlign = TextAlign.Center,
                         )
                     }
-                    else -> items(recipes, key = { it.id }) { recipe ->
-                        RecipeCard(recipe = recipe, onClick = { onOpenRecipe(recipe.id) })
+                }
+
+                // Next page.
+                if (append is LoadState.Loading) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { LoadingIndicator() }
+                }
+                if (append is LoadState.Error) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        ErrorWithRetry(append.error.toAppError(), onRetry = { recipes.retry() })
                     }
                 }
             }
@@ -166,9 +228,14 @@ internal fun HomeScreen(
 
         HomeHeader(
             state = state,
-            shownCount = recipes.size,
+            shownCount = recipes.itemCount,
+            showCount = refresh is LoadState.NotLoading,
             hazeState = hazeState,
             onAction = onAction,
+            onRefresh = {
+                recipes.refresh()
+                onAction(HomeAction.Refresh)
+            },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -177,13 +244,39 @@ internal fun HomeScreen(
     }
 }
 
+@Composable
+private fun LoadingIndicator() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun ErrorWithRetry(error: AppError, onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = stringResource(error.message()),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Button(onClick = onRetry) { Text(stringResource(Res.string.home_retry)) }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeHeader(
     state: HomeState,
     shownCount: Int,
+    showCount: Boolean,
     hazeState: HazeState,
     onAction: (HomeAction) -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val filter = state.filter
@@ -210,7 +303,11 @@ private fun HomeHeader(
                         )
                     }
                 }
-                AccountMenu(onShowIntro = { onAction(HomeAction.ShowIntroAgain) }, onSignOut = { onAction(HomeAction.SignOut) })
+                AccountMenu(
+                    onRefresh = onRefresh,
+                    onShowIntro = { onAction(HomeAction.ShowIntroAgain) },
+                    onSignOut = { onAction(HomeAction.SignOut) },
+                )
             }
 
             OutlinedTextField(
@@ -257,10 +354,10 @@ private fun HomeHeader(
                 SortDropdown(selected = filter.sort, onSelect = { onAction(HomeAction.SortChanged(it)) })
             }
 
-            if (!state.isLoading && state.error == null) {
+            if (showCount) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(Res.string.home_results, shownCount, state.recipes.size),
+                        text = stringResource(Res.string.home_shown, shownCount),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -277,11 +374,15 @@ private fun HomeHeader(
 }
 
 @Composable
-private fun AccountMenu(onShowIntro: () -> Unit, onSignOut: () -> Unit) {
+private fun AccountMenu(onRefresh: () -> Unit, onShowIntro: () -> Unit, onSignOut: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { expanded = true }) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.home_refresh)) },
+                onClick = { expanded = false; onRefresh() },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.home_show_intro)) },
                 onClick = { expanded = false; onShowIntro() },

@@ -85,7 +85,6 @@
     <string name="sort_quickest">Найшвидші</string>
     <string name="sort_lightest">Найменше калорій</string>
     <string name="home_clear_filters">Скинути</string>
-    <string name="home_results">%1$d з %2$d рецептів</string>
 
     <string name="auth_create_account">Вперше тут? Створити акаунт</string>
     <string name="register_title">Створення акаунта</string>
@@ -102,4 +101,7 @@
     <string name="register_email_error_invalid">Введіть правильну пошту, наприклад name@example.com</string>
     <string name="register_confirm_error_mismatch">Паролі не збігаються</string>
     <string name="error_username_taken">Це імʼя користувача вже зайняте. Оберіть інше</string>
+    <string name="home_pick_recipe">Оберіть рецепт зліва</string>
+    <string name="home_refresh">Оновити з початку</string>
+    <string name="home_shown">Показано: %1$d</string>
 </resources>

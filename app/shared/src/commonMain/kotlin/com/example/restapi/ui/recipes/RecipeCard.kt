@@ -1,6 +1,7 @@
 package com.example.restapi.ui.recipes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,7 +37,7 @@ import restapi.app.shared.generated.resources.recipe_servings
 
 /** A photo over the whole card and a panel of glass at the bottom: the photo shines through the panel. */
 @Composable
-internal fun RecipeCard(recipe: Recipe, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RecipeCard(recipe: Recipe, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false) {
     val photoState = rememberHazeState()
     val shape = RoundedCornerShape(28.dp)
 
@@ -44,6 +46,7 @@ internal fun RecipeCard(recipe: Recipe, onClick: () -> Unit, modifier: Modifier 
             .fillMaxWidth()
             .height(320.dp)
             .clip(shape)
+            .border(if (selected) 3.dp else 0.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
             .clickable(onClick = onClick),
     ) {
         AsyncImage(
