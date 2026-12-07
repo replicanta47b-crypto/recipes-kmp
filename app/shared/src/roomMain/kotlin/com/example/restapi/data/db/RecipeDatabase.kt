@@ -1,5 +1,6 @@
 package com.example.restapi.data.db
 
+import androidx.room3.AutoMigration
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -9,7 +10,9 @@ import kotlinx.coroutines.Dispatchers
 
 @Database(
     entities = [RecipeEntity::class, RecipeDetailsEntity::class, IngredientEntity::class],
-    version = 1,
+    version = 2,
+    // One change - one version: a new column with a default value is something Room can migrate by itself.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ConstructedBy(RecipeDatabaseConstructor::class)
 abstract class RecipeDatabase : RoomDatabase() {

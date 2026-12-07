@@ -42,6 +42,7 @@ import com.example.restapi.domain.favorites.SavedRecipe
 import com.example.restapi.ui.common.GlassSurface
 import com.example.restapi.ui.common.glassBackdrop
 import com.example.restapi.ui.recipes.SaveButton
+import com.example.restapi.ui.recipes.difficultyLabel
 import com.example.restapi.ui.recipes.formatRating
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -185,7 +186,7 @@ private fun SavedRecipeCard(recipe: SavedRecipe, selected: Boolean, onClick: () 
                     SaveButton(isSaved = true, onClick = onRemove)
                 }
                 Text(
-                    text = "${recipe.cuisine}  ·  ★ ${formatRating(recipe.rating)}",
+                    text = "${recipe.cuisine}  ·  ${difficultyLabel(recipe.difficulty)}  ·  ★ ${formatRating(recipe.rating)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

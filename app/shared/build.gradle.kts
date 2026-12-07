@@ -117,6 +117,12 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
+        // Migration tests run on the JVM: they open real database files with the bundled SQLite.
+        jvmTest.dependencies {
+            implementation(libs.androidx.room3.testing)
+            implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.kotlinx.coroutines.test)
+        }
         jsMain.dependencies {
             implementation(libs.wrappers.browser)
             implementation(libs.ktor.client.js)

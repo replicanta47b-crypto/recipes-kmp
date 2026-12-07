@@ -24,6 +24,7 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
                     cuisine = recipe.cuisine,
                     image = recipe.image,
                     rating = recipe.rating,
+                    difficulty = recipe.difficulty,
                     servings = details?.servings ?: 0,
                     prepTimeMinutes = details?.prepTimeMinutes ?: 0,
                     cookTimeMinutes = details?.cookTimeMinutes ?: 0,
@@ -38,7 +39,7 @@ internal class RoomFavoritesRepository(database: RecipeDatabase) : FavoritesRepo
             dao.deleteById(recipe.id)
         } else {
             dao.save(
-                recipe = RecipeEntity(recipe.id, recipe.name, recipe.cuisine, recipe.image, recipe.rating),
+                recipe = RecipeEntity(recipe.id, recipe.name, recipe.cuisine, recipe.image, recipe.rating, recipe.difficulty),
                 details = RecipeDetailsEntity(
                     recipeId = recipe.id,
                     servings = recipe.servings,

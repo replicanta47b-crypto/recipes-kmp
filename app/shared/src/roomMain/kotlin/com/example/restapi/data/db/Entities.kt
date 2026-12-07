@@ -1,5 +1,6 @@
 package com.example.restapi.data.db
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
@@ -11,7 +12,7 @@ import androidx.room3.Relation
  * The schema is drawn from the JSON of https://dummyjson.com/recipes: a recipe, its numbers and its ingredients.
  *
  * Version 1 is deliberately a little careless (the next lab fixes it with migrations):
- *  - the recipe has no `difficulty` column, although the JSON has it;
+ *  - (fixed in version 2) the recipe had no `difficulty` column, although the JSON has it;
  *  - the recipe title is called `title`, but it is a name;
  *  - an ingredient is one `text` column such as "Fresh mozzarella cheese, sliced".
  */
@@ -23,6 +24,8 @@ data class RecipeEntity(
     val cuisine: String,
     val image: String,
     val rating: Double,
+    /** Added in version 2. The rows saved before that get "Easy" from the database itself. */
+    @ColumnInfo(defaultValue = "Easy") val difficulty: String,
 )
 
 /** 1:1 with [RecipeEntity]: the numbers of the recipe. */
