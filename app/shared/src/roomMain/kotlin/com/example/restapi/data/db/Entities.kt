@@ -54,11 +54,11 @@ data class IngredientEntity(
 /** The 1:1 relation. `details` is nullable: a recipe row can exist without its numbers. */
 data class RecipeWithDetails(
     @Embedded val recipe: RecipeEntity,
-    @Relation(parentColumn = "id", entityColumn = "recipeId") val details: RecipeDetailsEntity?,
+    @Relation(parentColumns = ["id"], entityColumns = ["recipeId"]) val details: RecipeDetailsEntity?,
 )
 
 /** The 1:N relation. */
 data class RecipeWithIngredients(
     @Embedded val recipe: RecipeEntity,
-    @Relation(parentColumn = "id", entityColumn = "recipeId") val ingredients: List<IngredientEntity>,
+    @Relation(parentColumns = ["id"], entityColumns = ["recipeId"]) val ingredients: List<IngredientEntity>,
 )
