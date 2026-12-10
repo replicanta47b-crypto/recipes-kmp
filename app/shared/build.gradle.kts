@@ -130,8 +130,11 @@ kotlin {
         wasmJsMain.dependencies {
             implementation(libs.ktor.client.js)
         }
+        // Instrumented tests (they run on a device or an emulator): app/shared/src/androidDeviceTest
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
+            implementation(libs.androidx.testExt.junit)
+            implementation(libs.junit)
         }
     }
 }
